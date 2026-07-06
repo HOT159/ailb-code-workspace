@@ -1,0 +1,15 @@
+.DS_Store
+
+# Backend
+backend/target/
+
+# Frontend
+frontend/dist/
+frontend/node_modules/
+frontend/.vite/
+
+# Logs and local env
+*.log
+.env
+.env.*
+!.env.example

@@ -1,0 +1,515 @@
+openapi: 3.0.3
+info:
+  title: AILB API
+  version: 0.1.0
+servers:
+  - url: /api
+paths:
+  /system/status:
+    get:
+      summary: Get system status
+      operationId: getSystemStatus
+      tags:
+        - System
+      responses:
+        '200':
+          description: Current backend service status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SystemStatusResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /platform/overview:
+    get:
+      summary: Get initial platform console data
+      operationId: getPlatformOverview
+      tags:
+        - Platform
+      responses:
+        '200':
+          description: Initial data for developer and admin consoles.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformOverviewResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /workspaces:
+    get:
+      summary: List workspaces visible to the current user
+      operationId: listWorkspaces
+      tags:
+        - Workspaces
+      responses:
+        '200':
+          description: Workspaces visible to the current user.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkspaceSummaryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /workspaces/{workspaceId}/containers:
+    get:
+      summary: List workspace containers
+      operationId: listWorkspaceContainers
+      tags:
+        - Containers
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      responses:
+        '200':
+          description: Containers in the workspace.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContainerInstanceResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      summary: Create a development container
+      operationId: createWorkspaceContainer
+      tags:
+        - Containers
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContainerRequest'
+      responses:
+        '202':
+          description: Container creation request accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContainerOperationResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /containers/{containerId}/start:
+    post:
+      summary: Start a development container
+      operationId: startContainer
+      tags:
+        - Containers
+      parameters:
+        - $ref: '#/components/parameters/ContainerId'
+      responses:
+        '202':
+          $ref: '#/components/responses/ContainerOperationAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /containers/{containerId}/stop:
+    post:
+      summary: Stop a development container
+      operationId: stopContainer
+      tags:
+        - Containers
+      parameters:
+        - $ref: '#/components/parameters/ContainerId'
+      responses:
+        '202':
+          $ref: '#/components/responses/ContainerOperationAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /containers/{containerId}/restart:
+    post:
+      summary: Restart a development container
+      operationId: restartContainer
+      tags:
+        - Containers
+      parameters:
+        - $ref: '#/components/parameters/ContainerId'
+      responses:
+        '202':
+          $ref: '#/components/responses/ContainerOperationAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /containers/{containerId}:
+    delete:
+      summary: Delete a development container
+      operationId: deleteContainer
+      tags:
+        - Containers
+      parameters:
+        - $ref: '#/components/parameters/ContainerId'
+      responses:
+        '202':
+          $ref: '#/components/responses/ContainerOperationAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  parameters:
+    WorkspaceId:
+      name: workspaceId
+      in: path
+      required: true
+      schema:
+        type: string
+    ContainerId:
+      name: containerId
+      in: path
+      required: true
+      schema:
+        type: string
+  responses:
+    ContainerOperationAccepted:
+      description: Container lifecycle operation accepted.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ContainerOperationResponse'
+    ValidationError:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication is required.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Requested resource was not found.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected backend error.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+        timestamp:
+          type: string
+          format: date-time
+    ErrorDetail:
+      type: object
+      properties:
+        field:
+          type: string
+        message:
+          type: string
+    SystemStatusResponse:
+      type: object
+      required:
+        - service
+        - status
+        - timestamp
+      properties:
+        service:
+          type: string
+          example: ailb-backend
+        status:
+          type: string
+          example: UP
+        timestamp:
+          type: string
+          format: date-time
+    PlatformOverviewResponse:
+      type: object
+      required:
+        - currentUser
+        - metrics
+        - workspaces
+        - resourceSpecs
+        - images
+        - containers
+        - nodePools
+        - auditLogs
+      properties:
+        currentUser:
+          $ref: '#/components/schemas/CurrentUserResponse'
+        metrics:
+          $ref: '#/components/schemas/PlatformMetricsResponse'
+        workspaces:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceSummaryResponse'
+        resourceSpecs:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResourceSpecResponse'
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImageSummaryResponse'
+        containers:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContainerInstanceResponse'
+        nodePools:
+          type: array
+          items:
+            $ref: '#/components/schemas/NodePoolResponse'
+        auditLogs:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogResponse'
+    CurrentUserResponse:
+      type: object
+      required:
+        - id
+        - displayName
+        - globalRoles
+        - workspaceRoles
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        globalRoles:
+          type: array
+          items:
+            type: string
+        workspaceRoles:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkspaceRoleResponse'
+    WorkspaceRoleResponse:
+      type: object
+      required:
+        - workspaceId
+        - role
+      properties:
+        workspaceId:
+          type: string
+        role:
+          type: string
+    PlatformMetricsResponse:
+      type: object
+      properties:
+        totalWorkspaces:
+          type: integer
+        runningContainers:
+          type: integer
+        availableImages:
+          type: integer
+        gpuNodePools:
+          type: integer
+        cpuAllocatedCores:
+          type: number
+        gpuAllocatedCards:
+          type: number
+        auditEventsToday:
+          type: integer
+    WorkspaceSummaryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        ownerName:
+          type: string
+        namespace:
+          type: string
+        status:
+          type: string
+        currentUserRole:
+          type: string
+        quota:
+          $ref: '#/components/schemas/WorkspaceQuotaResponse'
+        usage:
+          $ref: '#/components/schemas/WorkspaceUsageResponse'
+    WorkspaceQuotaResponse:
+      type: object
+      properties:
+        cpuCores:
+          type: number
+        memoryGb:
+          type: number
+        gpuCards:
+          type: number
+        storageGb:
+          type: number
+        maxContainers:
+          type: integer
+    WorkspaceUsageResponse:
+      type: object
+      properties:
+        cpuCores:
+          type: number
+        memoryGb:
+          type: number
+        gpuCards:
+          type: number
+        storageGb:
+          type: number
+        runningContainers:
+          type: integer
+    ResourceSpecResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        cpuCores:
+          type: number
+        memoryGb:
+          type: number
+        gpuCards:
+          type: number
+        scenario:
+          type: string
+        enabled:
+          type: boolean
+    ImageSummaryResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
+        type:
+          type: string
+        registry:
+          type: string
+        framework:
+          type: string
+        cudaVersion:
+          type: string
+          nullable: true
+        visibleWorkspaceIds:
+          type: array
+          items:
+            type: string
+        securityScanned:
+          type: boolean
+    ContainerInstanceResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        workspaceId:
+          type: string
+        ownerId:
+          type: string
+        imageId:
+          type: string
+        resourceSpecId:
+          type: string
+        status:
+          type: string
+        ideUrl:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+    NodePoolResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        clusterName:
+          type: string
+        resourceType:
+          type: string
+        totalNodes:
+          type: integer
+        readyNodes:
+          type: integer
+        allocatableGpuCards:
+          type: number
+    AuditLogResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        actorName:
+          type: string
+        action:
+          type: string
+        targetType:
+          type: string
+        targetName:
+          type: string
+        result:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+    CreateContainerRequest:
+      type: object
+      required:
+        - name
+        - imageId
+        - resourceSpecId
+      properties:
+        name:
+          type: string
+        imageId:
+          type: string
+        resourceSpecId:
+          type: string
+        storageVolumeId:
+          type: string
+    ContainerOperationResponse:
+      type: object
+      properties:
+        operationId:
+          type: string
+        status:
+          type: string
+        message:
+          type: string
+        dryRun:
+          type: boolean
+        plannedResources:
+          type: array
+          items:
+            type: string
+        acceptedAt:
+          type: string
+          format: date-time
