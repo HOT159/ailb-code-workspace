@@ -18,11 +18,14 @@ import com.ailb.dto.PlatformOverviewResponse.WorkspaceSummaryResponse;
 import com.ailb.dto.PlatformOverviewResponse.WorkspaceUsageResponse;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -38,10 +41,24 @@ public class PlatformOverviewService {
     }
 
     public PlatformOverviewResponse getOverview() {
-        List<WorkspaceSummaryResponse> workspaces = workspaces();
-        List<ContainerInstanceResponse> containers = containers();
-        List<ImageSummaryResponse> images = images();
-        List<NodePoolResponse> nodePools = nodePools();
+        CurrentUserResponse currentUser = currentUser();
+        boolean platformAdmin = currentUser.globalRoles().contains("PlatformAdmin");
+        Set<String> visibleWorkspaceIds = currentUser.workspaceRoles().stream()
+                .map(WorkspaceRoleResponse::workspaceId)
+                .collect(java.util.stream.Collectors.toCollection(HashSet::new));
+        List<WorkspaceSummaryResponse> workspaces = workspaces().stream()
+                .filter(workspace -> visibleWorkspaceIds.contains(workspace.id()))
+                .map(workspace -> withCurrentUserRole(workspace, roleForWorkspace(currentUser, workspace.id())))
+                .toList();
+        List<ContainerInstanceResponse> containers = containers().stream()
+                .filter(container -> visibleWorkspaceIds.contains(container.workspaceId()))
+                .filter(container -> platformAdmin || container.ownerId().equals(currentUser.id()))
+                .toList();
+        List<ImageSummaryResponse> images = images().stream()
+                .filter(image -> image.visibleWorkspaceIds().stream().anyMatch(visibleWorkspaceIds::contains))
+                .toList();
+        List<NodePoolResponse> nodePools = platformAdmin ? nodePools() : List.of();
+        List<AuditLogResponse> auditLogs = platformAdmin ? auditLogs() : List.of();
 
         PlatformMetricsResponse metrics = new PlatformMetricsResponse(
                 workspaces.size(),
@@ -50,55 +67,111 @@ public class PlatformOverviewService {
                 (int) nodePools.stream().filter(pool -> pool.allocatableGpuCards() > 0).count(),
                 workspaces.stream().mapToDouble(workspace -> workspace.usage().cpuCores()).sum(),
                 workspaces.stream().mapToDouble(workspace -> workspace.usage().gpuCards()).sum(),
-                auditLogs().size()
+                auditLogs.size()
         );
 
         return new PlatformOverviewResponse(
-                currentUser(),
+                currentUser,
                 metrics,
                 workspaces,
                 resourceSpecs(),
                 images,
                 containers,
                 nodePools,
-                auditLogs()
+                auditLogs
         );
     }
 
     public List<WorkspaceSummaryResponse> listWorkspaces() {
-        return workspaces();
+        CurrentUserResponse currentUser = currentUser();
+        Set<String> workspaceIds = currentUser.workspaceRoles().stream()
+                .map(WorkspaceRoleResponse::workspaceId)
+                .collect(java.util.stream.Collectors.toSet());
+        return workspaces().stream()
+                .filter(workspace -> workspaceIds.contains(workspace.id()))
+                .map(workspace -> withCurrentUserRole(workspace, roleForWorkspace(currentUser, workspace.id())))
+                .toList();
     }
 
     public List<ContainerInstanceResponse> listContainers(String workspaceId) {
-        ensureWorkspaceExists(workspaceId);
+        ensureWorkspaceAccess(workspaceId);
+        CurrentUserResponse currentUser = currentUser();
+        boolean canViewAll = currentUser.globalRoles().contains("PlatformAdmin")
+                || "WorkspaceAdmin".equals(roleForWorkspace(currentUser, workspaceId));
         return containers().stream()
                 .filter(container -> workspaceId.equals(container.workspaceId()))
+                .filter(container -> canViewAll || container.ownerId().equals(currentUser.id()))
                 .toList();
     }
 
     public ContainerOperationResponse createContainer(String workspaceId, CreateContainerRequest request) {
-        ensureWorkspaceExists(workspaceId);
+        ensureWorkspaceAccess(workspaceId);
         CceOperationPlan plan = cceAdapter.planCreateDevelopmentContainer(workspaceId, request);
         return operationResponse("CREATE_CONTAINER", "开发容器创建请求已接收", plan);
     }
 
     public ContainerOperationResponse runContainerCommand(String containerId, String command) {
-        ensureContainerExists(containerId);
+        ensureContainerAccess(containerId);
         CceOperationPlan plan = cceAdapter.planContainerCommand(containerId, command);
         return operationResponse(command, "容器生命周期操作已接收", plan);
     }
 
     private CurrentUserResponse currentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        String userId = authentication == null ? "user-platform-admin" : authentication.getName();
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required");
+        }
+        String userId = authentication.getName();
+        boolean platformAdmin = hasAuthority(authentication, "ROLE_PLATFORM_ADMIN");
+        boolean developer = hasAuthority(authentication, "ROLE_DEVELOPER");
+        if (!platformAdmin && !developer) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Insufficient role assignment");
+        }
+        List<String> globalRoles = platformAdmin ? List.of("PlatformAdmin") : List.of("Developer");
+        List<WorkspaceRoleResponse> workspaceRoles = platformAdmin
+                ? List.of(
+                        new WorkspaceRoleResponse("ws-foundation", "WorkspaceAdmin"),
+                        new WorkspaceRoleResponse("ws-llm", "WorkspaceAdmin")
+                )
+                : List.of(new WorkspaceRoleResponse("ws-foundation", "Developer"));
+        String displayName = authentication.getPrincipal() instanceof Jwt jwt
+                ? jwt.getClaimAsString("display_name")
+                : userId;
         return new CurrentUserResponse(
                 userId,
-                "平台管理员",
-                List.of("PlatformAdmin"),
-                List.of(
-                        new WorkspaceRoleResponse("ws-foundation", "WorkspaceAdmin"),
-                        new WorkspaceRoleResponse("ws-llm", "Developer")
-                )
+                displayName == null || displayName.isBlank() ? userId : displayName,
+                globalRoles,
+                workspaceRoles
+        );
+    }
+
+    private static boolean hasAuthority(Authentication authentication, String authority) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(grantedAuthority -> authority.equals(grantedAuthority.getAuthority()));
+    }
+
+    private static String roleForWorkspace(CurrentUserResponse currentUser, String workspaceId) {
+        return currentUser.workspaceRoles().stream()
+                .filter(role -> role.workspaceId().equals(workspaceId))
+                .map(WorkspaceRoleResponse::role)
+                .findFirst()
+                .orElse("Viewer");
+    }
+
+    private static WorkspaceSummaryResponse withCurrentUserRole(
+            WorkspaceSummaryResponse workspace,
+            String currentUserRole
+    ) {
+        return new WorkspaceSummaryResponse(
+                workspace.id(),
+                workspace.name(),
+                workspace.description(),
+                workspace.ownerName(),
+                workspace.namespace(),
+                workspace.status(),
+                currentUserRole,
+                workspace.quota(),
+                workspace.usage()
         );
     }
 
@@ -232,16 +305,21 @@ public class PlatformOverviewService {
         );
     }
 
-    private void ensureWorkspaceExists(String workspaceId) {
-        boolean exists = workspaces().stream().anyMatch(workspace -> workspace.id().equals(workspaceId));
-        if (!exists) {
+    private void ensureWorkspaceAccess(String workspaceId) {
+        boolean visible = listWorkspaces().stream().anyMatch(workspace -> workspace.id().equals(workspaceId));
+        if (!visible) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Workspace not found");
         }
     }
 
-    private void ensureContainerExists(String containerId) {
-        boolean exists = containers().stream().anyMatch(container -> container.id().equals(containerId));
-        if (!exists) {
+    private void ensureContainerAccess(String containerId) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        ContainerInstanceResponse container = containers().stream()
+                .filter(item -> item.id().equals(containerId))
+                .findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Container not found"));
+        boolean platformAdmin = hasAuthority(authentication, "ROLE_PLATFORM_ADMIN");
+        if (!platformAdmin && !container.ownerId().equals(authentication.getName())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Container not found");
         }
     }

@@ -7,4 +7,4 @@ spring:
 
 ailb:
   security:
-    demo-user-id: user-platform-admin
+    secure-cookie: ${AILB_SECURE_COOKIE:false}

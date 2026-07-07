@@ -2,17 +2,18 @@
 
 AILB AIStudio 是一个面向企业 AI 研发场景的多租户在线开发平台。平台以工作空间为组织和权限边界，为算法工程师、数据科学家、工作空间管理员及平台管理员提供资源、镜像、存储、开发容器、监控和审计能力。
 
-当前仓库实现了可运行的 V1 骨架，包括开发操作台、管理控制台、REST API、演示认证、CCE 编排 dry-run 和 PostgreSQL 初始化迁移。
+当前仓库实现了可运行的 V1 骨架，包括登录认证、角色权限、开发操作台、管理控制台、REST API、CCE 编排 dry-run 和 PostgreSQL 初始化迁移。
 
 ## 功能概览
 
 - 开发操作台：工作空间切换、镜像与存储查看、开发容器生命周期操作、配额监控和告警。
 - 管理控制台：节点池与资源规格、全局监控、工作空间管理、用户角色和审计记录。
 - 权限模型：区分 `PlatformAdmin`、`WorkspaceAdmin`、`Developer` 等全局与工作空间角色。
+- 登录认证：使用短期 JWT、HttpOnly Cookie 和 CSRF Token；只有 `PlatformAdmin` 可以访问管理控制台。
 - 容器编排：通过 CCE 适配层生成创建、启动、停止、重启和删除容器的 dry-run 计划。
 - 数据库设计：提供用户、角色、工作空间、镜像、存储、容器、节点池和审计等 PostgreSQL 表结构。
 
-> 当前阶段说明：本地启动默认使用内存中的演示数据，不连接数据库；CCE 操作仅生成 dry-run 计划。演示认证和模拟数据不可直接用于生产环境。
+> 当前阶段说明：本地启动默认使用内存中的演示数据，不连接数据库；CCE 操作仅生成 dry-run 计划。本地账号来自环境变量，尚未接入企业统一身份源和数据库用户表。
 
 ## 技术栈
 
@@ -68,6 +69,37 @@ npm ci
 
 ### 启动后端
 
+先注入本地管理员账号和 JWT 签名密钥。可以复制本地配置模板，`.env.local` 已被 Git 忽略：
+
+```bash
+cp .env.example .env.local
+chmod 600 .env.local
+```
+
+编辑 `.env.local`，填写 `AILB_ADMIN_PASSWORD`，并通过以下命令生成 `AILB_JWT_SECRET`：
+
+```bash
+openssl rand -hex 32
+```
+
+也可以直接通过环境变量注入。不要将真实密码或密钥提交到仓库：
+
+```bash
+export AILB_ADMIN_USERNAME='admin'
+export AILB_ADMIN_PASSWORD='<local-password>'
+export AILB_JWT_SECRET="$(openssl rand -hex 32)"
+```
+
+如需验证普通用户权限，可选配置开发者账号：
+
+```bash
+export AILB_DEVELOPER_USERNAME='developer'
+export AILB_DEVELOPER_PASSWORD='<local-password>'
+export AILB_DEVELOPER_DISPLAY_NAME='开发用户'
+```
+
+启动后端：
+
 ```bash
 ./scripts/dev-backend.sh
 ```
@@ -79,7 +111,7 @@ cd backend
 mvn spring-boot:run -Dspring-boot.run.profiles=local
 ```
 
-`local` Profile 会禁用 DataSource、JPA 和 Flyway，后端使用演示数据运行，因此无需提前安装 PostgreSQL。
+`local` Profile 会禁用 DataSource、JPA 和 Flyway，后端使用演示业务数据运行，因此无需提前安装 PostgreSQL。账号密码不会写入日志，JWT 密钥必须至少包含 32 个字符。
 
 ### 启动前端
 
@@ -140,13 +172,14 @@ mvn spring-boot:run
 
 ## 认证说明
 
-当前后端使用演示认证过滤器。请求未携带身份时会使用默认演示用户，也可以通过以下 Header 指定用户 ID：
+- 用户通过 `/api/auth/login` 登录，后端验证环境变量中配置的账号。
+- 登录成功后，后端签发短期 JWT，并通过 `HttpOnly`、`SameSite=Lax` Cookie 返回。
+- 所有修改请求需要 CSRF Token；前端会自动获取并添加请求头。
+- 前端只负责权限展示，后端会过滤普通用户不可见的节点池和审计数据。
+- 只有 `PlatformAdmin` 可以看到并进入管理控制台。
+- 退出登录会清除浏览器中的访问令牌 Cookie。
 
-```text
-X-AILB-User-Id: user-platform-admin
-```
-
-该方式只适用于本地开发和接口联调，生产环境需要接入企业 IAM、OIDC、LDAP 或其他正式身份源，并完善资源级授权和审计。
+生产环境应设置 `AILB_SECURE_COOKIE=true` 并仅通过 HTTPS 提供服务。当前本地账号适用于开发和联调；正式部署需要接入企业 IAM、OIDC 或 LDAP，并增加账号持久化、令牌吊销和登录审计。
 
 ## 验证与测试
 

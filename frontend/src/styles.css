@@ -513,6 +513,181 @@ body {
   height: 120px;
 }
 
+.authLoading {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  background: #f4f7fb;
+}
+
+.loginPage {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(420px, 0.85fr);
+  min-height: 100vh;
+  background: #f4f7fb;
+}
+
+.loginStory {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 100vh;
+  background:
+    linear-gradient(135deg, rgb(22 119 255 / 18%), transparent 38%),
+    radial-gradient(circle at 78% 24%, rgb(54 207 201 / 18%), transparent 18rem),
+    linear-gradient(150deg, #132a46 0%, #0b1f36 64%, #081827 100%);
+  padding: 48px clamp(40px, 6vw, 92px);
+  color: #ffffff;
+}
+
+.loginStory::after {
+  position: absolute;
+  right: -14rem;
+  bottom: -17rem;
+  width: 34rem;
+  height: 34rem;
+  border: 1px solid rgb(105 177 255 / 18%);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 5rem rgb(105 177 255 / 3%),
+    0 0 0 10rem rgb(54 207 201 / 2%);
+  content: "";
+}
+
+.loginBrand {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.loginBrand div > span:first-child,
+.loginBrand div > span:last-child {
+  display: block;
+}
+
+.loginBrand div > span:first-child {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.loginBrand div > span:last-child {
+  margin-top: 2px;
+  color: #89a3bc;
+  font-size: 0.6875rem;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.loginStoryCopy {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+}
+
+.loginEyebrow {
+  color: #69b1ff !important;
+  font-size: 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.loginStoryCopy h1 {
+  max-width: 680px;
+  margin: 18px 0;
+  color: #ffffff;
+  font-size: clamp(2.25rem, 4.5vw, 4.75rem);
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+
+.loginStoryCopy p {
+  max-width: 620px;
+  margin: 0;
+  color: #afc1d1;
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.loginTrustBand {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 560px;
+  border-top: 1px solid rgb(255 255 255 / 10%);
+  padding-top: 20px;
+  color: #36cfc9;
+}
+
+.loginTrustBand > span:first-child {
+  margin-top: 3px;
+  font-size: 1.125rem;
+}
+
+.loginTrustBand div > span {
+  display: block;
+}
+
+.loginTrustBand div > span:first-child {
+  color: #e6f4ff;
+}
+
+.loginTrustBand div > span:last-child {
+  margin-top: 3px;
+  color: #7f98ae;
+  font-size: 0.75rem;
+}
+
+.loginPanel {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 32px clamp(24px, 5vw, 72px);
+}
+
+.loginCard {
+  width: min(100%, 440px);
+  border: 1px solid #e3eaf2;
+  box-shadow: 0 24px 64px rgb(15 42 71 / 12%);
+}
+
+.loginCard > div {
+  padding: clamp(28px, 4vw, 44px);
+}
+
+.loginHeading {
+  width: 100%;
+  margin-bottom: 28px;
+}
+
+.loginHeading h2 {
+  margin: 0;
+  color: #14243a;
+  letter-spacing: -0.025em;
+}
+
+.loginCard .ant-alert {
+  margin-bottom: 20px;
+}
+
+.loginCard .ant-form-item:last-of-type {
+  margin-bottom: 24px;
+}
+
+.loginSupport {
+  display: block;
+  margin-top: 20px;
+  text-align: center;
+  font-size: 0.75rem;
+}
+
 @media (max-width: 1280px) {
   .globalTopNav {
     grid-template-columns: 240px auto minmax(0, 1fr);
@@ -538,6 +713,14 @@ body {
 }
 
 @media (max-width: 1000px) {
+  .loginPage {
+    grid-template-columns: minmax(0, 0.8fr) minmax(400px, 1fr);
+  }
+
+  .loginStoryCopy h1 {
+    font-size: clamp(2rem, 5vw, 3.5rem);
+  }
+
   .globalTopNav {
     grid-template-columns: 1fr auto;
     height: auto;
@@ -581,6 +764,38 @@ body {
 }
 
 @media (max-width: 720px) {
+  .loginPage {
+    display: block;
+  }
+
+  .loginStory {
+    min-height: auto;
+    padding: 28px 24px 34px;
+  }
+
+  .loginStoryCopy {
+    margin-top: 56px;
+  }
+
+  .loginStoryCopy h1 {
+    margin: 12px 0;
+    font-size: 2rem;
+  }
+
+  .loginStoryCopy p,
+  .loginTrustBand {
+    display: none;
+  }
+
+  .loginPanel {
+    min-height: auto;
+    padding: 24px 16px 40px;
+  }
+
+  .loginCard > div {
+    padding: 28px 22px;
+  }
+
   .globalTopNav {
     grid-template-columns: 1fr;
   }

@@ -4,7 +4,78 @@ info:
   version: 0.1.0
 servers:
   - url: /api
+security:
+  - cookieAuth: []
 paths:
+  /auth/csrf:
+    get:
+      summary: Get a CSRF token for a state-changing request
+      operationId: getCsrfToken
+      tags:
+        - Authentication
+      security: []
+      responses:
+        '200':
+          description: CSRF token and request header name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfTokenResponse'
+  /auth/login:
+    post:
+      summary: Authenticate with a local account
+      operationId: login
+      tags:
+        - Authentication
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authentication succeeded and an HttpOnly access-token cookie was issued.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/me:
+    get:
+      summary: Get the current authenticated session
+      operationId: getCurrentSession
+      tags:
+        - Authentication
+      responses:
+        '200':
+          description: Current user and global roles.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/logout:
+    post:
+      summary: Clear the current access-token cookie
+      operationId: logout
+      tags:
+        - Authentication
+      security: []
+      responses:
+        '204':
+          description: Session cookie cleared.
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /system/status:
     get:
       summary: Get system status
@@ -162,6 +233,11 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: AILB_ACCESS_TOKEN
   parameters:
     WorkspaceId:
       name: workspaceId
@@ -194,6 +270,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Authentication succeeded but the request is not permitted or CSRF validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     NotFound:
       description: Requested resource was not found.
       content:
@@ -207,6 +289,48 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
   schemas:
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          maxLength: 128
+        password:
+          type: string
+          format: password
+          maxLength: 256
+    AuthSessionResponse:
+      type: object
+      required:
+        - userId
+        - displayName
+        - globalRoles
+      properties:
+        userId:
+          type: string
+        displayName:
+          type: string
+        globalRoles:
+          type: array
+          items:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+    CsrfTokenResponse:
+      type: object
+      required:
+        - token
+        - headerName
+      properties:
+        token:
+          type: string
+        headerName:
+          type: string
     ErrorResponse:
       type: object
       required:

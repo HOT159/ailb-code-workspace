@@ -67,3 +67,14 @@ Apply extra scrutiny when touching:
 - External integrations
 - File upload or download behavior
 - Payment, billing, or financial flows
+
+## Current Authentication Implementation
+
+- Local accounts are supplied through environment variables; credentials are not stored in the repository.
+- Passwords are encoded with BCrypt in process memory before Spring Security authentication.
+- Successful login issues a short-lived HS256 JWT in an HttpOnly, SameSite=Lax cookie.
+- State-changing requests require a CSRF token supplied through a separate request header.
+- JWT signing keys must contain at least 32 characters and must be injected through secret management in shared environments.
+- `PlatformAdmin` is the only global role allowed to receive management-console data; frontend visibility is presentation-only.
+- Production deployments must enable secure cookies and HTTPS.
+- The current V1 implementation does not provide token revocation, refresh tokens, login throttling, account lockout, or persistent user storage. These controls are required before production rollout.

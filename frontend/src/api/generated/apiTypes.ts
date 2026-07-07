@@ -16,6 +16,23 @@ export interface SystemStatusResponse {
   timestamp: string;
 }
 
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface AuthSessionResponse {
+  userId: string;
+  displayName: string;
+  globalRoles: string[];
+  expiresAt?: string | null;
+}
+
+export interface CsrfTokenResponse {
+  token: string;
+  headerName: string;
+}
+
 export interface PlatformOverviewResponse {
   currentUser: CurrentUserResponse;
   metrics: PlatformMetricsResponse;

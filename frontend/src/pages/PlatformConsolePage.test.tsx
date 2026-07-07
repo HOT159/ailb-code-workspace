@@ -40,9 +40,24 @@ describe('PlatformConsolePage', () => {
     expect(screen.getByText('gpu-a800')).toBeInTheDocument();
   });
 
+  it('does not expose the admin console to a developer', async () => {
+    const fixture = platformOverviewFixture();
+    fixture.currentUser.globalRoles = ['Developer'];
+    fixture.currentUser.workspaceRoles = [{ workspaceId: 'ws-foundation', role: 'Developer' }];
+    fixture.nodePools = [];
+    fixture.auditLogs = [];
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse(fixture));
+
+    render(<PlatformConsolePage />);
+
+    await screen.findByRole('button', { name: '操作台' });
+    expect(screen.queryByRole('button', { name: '控制台' })).not.toBeInTheDocument();
+  });
+
   it('submits a create container request and shows the operation plan', async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonResponse(platformOverviewFixture()))
+      .mockResolvedValueOnce(jsonResponse({ token: 'csrf-token', headerName: 'X-XSRF-TOKEN' }))
       .mockResolvedValueOnce(
         jsonResponse(
           {

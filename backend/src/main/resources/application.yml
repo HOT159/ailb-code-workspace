@@ -32,4 +32,15 @@ management:
 
 ailb:
   security:
-    demo-user-id: ${AILB_DEMO_USER_ID:user-platform-admin}
+    issuer: ailb-backend
+    jwt-secret: ${AILB_JWT_SECRET:}
+    token-ttl: ${AILB_TOKEN_TTL:PT1H}
+    secure-cookie: ${AILB_SECURE_COOKIE:true}
+    admin:
+      username: ${AILB_ADMIN_USERNAME:}
+      password: ${AILB_ADMIN_PASSWORD:}
+      display-name: ${AILB_ADMIN_DISPLAY_NAME:平台管理员}
+    developer:
+      username: ${AILB_DEVELOPER_USERNAME:}
+      password: ${AILB_DEVELOPER_PASSWORD:}
+      display-name: ${AILB_DEVELOPER_DISPLAY_NAME:开发用户}

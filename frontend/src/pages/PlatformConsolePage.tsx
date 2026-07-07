@@ -37,6 +37,7 @@ import {
   HeartOutlined,
   LineChartOutlined,
   LinkOutlined,
+  LogoutOutlined,
   PauseCircleOutlined,
   PlayCircleOutlined,
   PlusOutlined,
@@ -62,6 +63,7 @@ import type {
   WorkspaceSummaryResponse
 } from '../api/generated/apiTypes';
 import { StatusBadge } from '../components/StatusBadge';
+import { ApiClientError } from '../api/client/httpClient';
 
 const { Header, Content, Sider } = Layout;
 const { Text, Title } = Typography;
@@ -99,7 +101,12 @@ const consoleMenus: Array<{ id: ConsoleMenu; label: string; detail: string }> = 
   { id: 'userRoles', label: '用户角色管理', detail: 'RBAC 与作用域' }
 ];
 
-export function PlatformConsolePage() {
+interface PlatformConsolePageProps {
+  onLogout?: () => Promise<void>;
+  onAuthenticationRequired?: () => void;
+}
+
+export function PlatformConsolePage({ onLogout, onAuthenticationRequired }: PlatformConsolePageProps = {}) {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [pageMode, setPageMode] = useState<PageMode>('studio');
   const [studioMenu, setStudioMenu] = useState<StudioMenu>('containers');
@@ -122,6 +129,10 @@ export function PlatformConsolePage() {
       })
       .catch((error: unknown) => {
         if (active) {
+          if (error instanceof ApiClientError && error.status === 401) {
+            onAuthenticationRequired?.();
+            return;
+          }
           const message = error instanceof Error ? error.message : '平台数据加载失败';
           setState({ kind: 'error', message });
         }
@@ -130,7 +141,7 @@ export function PlatformConsolePage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [onAuthenticationRequired]);
 
   if (state.kind === 'loading') {
     return <LoadingState />;
@@ -160,6 +171,7 @@ export function PlatformConsolePage() {
         selectedWorkspaceId={selectedWorkspace?.id ?? ''}
         onPageModeChange={setPageMode}
         onWorkspaceChange={setSelectedWorkspaceId}
+        onLogout={onLogout}
       />
 
       <Layout className="threeColumnLayout">
@@ -219,6 +231,10 @@ export function PlatformConsolePage() {
     try {
       setOperation(await operationFactory());
     } catch (error) {
+      if (error instanceof ApiClientError && error.status === 401) {
+        onAuthenticationRequired?.();
+        return;
+      }
       setOperationError(error instanceof Error ? error.message : '操作提交失败');
     } finally {
       setPendingAction(null);
@@ -251,6 +267,7 @@ interface GlobalTopNavProps {
   selectedWorkspaceId: string;
   onPageModeChange: (pageMode: PageMode) => void;
   onWorkspaceChange: (workspaceId: string) => void;
+  onLogout?: () => Promise<void>;
 }
 
 function GlobalTopNav({
@@ -259,7 +276,8 @@ function GlobalTopNav({
   isPlatformAdmin,
   selectedWorkspaceId,
   onPageModeChange,
-  onWorkspaceChange
+  onWorkspaceChange,
+  onLogout
 }: GlobalTopNavProps) {
   return (
     <Header className="globalTopNav">
@@ -321,6 +339,11 @@ function GlobalTopNav({
             <span>{data.currentUser.globalRoles.join(', ') || 'Developer'}</span>
           </div>
         </div>
+        {onLogout && (
+          <Tooltip title="退出当前账号">
+            <Button aria-label="退出登录" type="text" icon={<LogoutOutlined />} onClick={() => void onLogout()} />
+          </Tooltip>
+        )}
       </div>
     </Header>
   );
